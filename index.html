@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>База данных kinotower — Просмотр таблиц (ЛПР 15)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --sidebar-bg: #1e293b;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-hover: #0284c7;
+      --accent: #818cf8;
+      --pk-badge: #f59e0b;
+      --fk-badge: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+    
+    /* Сайдбар */
+    aside {
+      width: 280px;
+      background-color: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .db-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(129, 140, 248, 0.1));
+    }
+    .db-header h2 { font-size: 1.15rem; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+    .db-header p { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+    
+    .nav-section { padding: 12px 10px; overflow-y: auto; flex: 1; }
+    .section-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); padding: 8px 12px; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 6px;
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 0.88rem;
+      cursor: pointer;
+      margin-bottom: 2px;
+      transition: all 0.15s;
+    }
+    .nav-item:hover { background-color: rgba(255,255,255,0.06); color: #fff; }
+    .nav-item.active { background-color: var(--primary); color: #0f172a; font-weight: 600; }
+    .badge-count { font-size: 0.75rem; padding: 2px 7px; border-radius: 10px; background: rgba(0,0,0,0.25); }
+    .nav-item.active .badge-count { background: rgba(15,23,42,0.3); color: #0f172a; }
+
+    /* Основной контент */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #0b1120;
+    }
+    header {
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card-bg);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { font-size: 1.3rem; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { color: #fff; border-color: #64748b; }
+    .tab-btn.active { background: var(--primary); color: #0f172a; border-color: var(--primary); font-weight: 600; }
+    
+    .content-area {
+      flex: 1;
+      overflow: auto;
+      padding: 24px 28px;
+    }
+
+    /* Таблица данных */
+    .table-wrapper {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.2);
+    }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem; }
+    th {
+      background: #172033;
+      color: #94a3b8;
+      font-weight: 600;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.6);
+      color: #e2e8f0;
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .null-val { color: #64748b; font-style: italic; }
+    
+    /* Бейджи */
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge-pk { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .badge-fk { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); }
+
+    /* ER Диаграмма */
+    .diagram-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .schema-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .schema-card-header {
+      background: #172033;
+      padding: 10px 14px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--primary);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .schema-field {
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.3);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .schema-field:last-child { border-bottom: none; }
+    .field-name { display: flex; align-items: center; gap: 6px; }
+    .field-type { color: #64748b; font-family: monospace; font-size: 0.78rem; }
+
+    /* SQL панель */
+    .sql-box {
+      background: #0a0f1d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: Consolas, Monaco, 'Courier New', monospace;
+      font-size: 0.85rem;
+      color: #7dd3fc;
+      line-height: 1.5;
+      max-height: 480px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Сайдбар со списком таблиц -->
+  <aside>
+    <div class="db-header">
+      <h2>🗄️ kinotower</h2>
+      <p>Студент: Утепкалиев Т. (ЛПР 15)</p>
+    </div>
+    <div class="nav-section">
+      <div class="section-title">Таблицы базы данных</div>
+      <div id="tableList"></div>
+
+      <div class="section-title" style="margin-top: 16px;">Общий обзор</div>
+      <div class="nav-item" onclick="switchView('er')">
+        <span>🗺️ Схема связей (ER)</span>
+      </div>
+      <div class="nav-item" onclick="switchView('sql')">
+        <span>📜 SQL Дамп</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Основная рабочая область -->
+  <main>
+    <header>
+      <h1 id="pageTitle">Таблица: utepkaliyev_users</h1>
+      <div class="tabs" id="tabGroup">
+        <button class="tab-btn active" onclick="setSubTab('data')">Данные (Browse)</button>
+        <button class="tab-btn" onclick="setSubTab('structure')">Структура</button>
+      </div>
+    </header>
+
+    <div class="content-area" id="contentArea">
+      <!-- Сюда динамически рендерится контент -->
+    </div>
+  </main>
+
+  <script>
+    const dbData = {
+      utepkaliyev_genders: {
+        title: "utepkaliyev_genders",
+        desc: "Справочник полов",
+        fields: [
+          { name: "id", type: "tinyint", pk: true, fk: false, null: false, extra: "auto_increment" },
+          { name: "name", type: "varchar(10)", pk: false, fk: false, null: false, extra: "" }
+        ],
+        rows: [
+          { id: 1, name: "Мужской" },
+          { id: 2, name: "Женский" },
+          { id: 3, name: "Не указан" },
+          { id: 4, name: "Другой" },
+          { id: 5, name: "Небинарный" }
+        ]
+      },
+      utepkaliyev_countries: {
+        title: "utepkaliyev_countries",
+        desc: "Справочник стран",
+        fields: [
+          { name: "id", type: "smallint", pk: true, fk: false, null: false, extra: "auto_increment" },
+          { name: "name", type: "varchar(50)", pk: false, fk: false, null: false, extra: "" }
+        ],
+        rows: [
+          { id: 1, name: "США" },
+          { id: 2, name: "Казахстан" },
+          { id: 3, name: "Великобритания" },
+          { id: 4, name: "Франция" },
+          { id: 5, name: "Япония" },
+          { id: 6, name: "Германия" }
+        ]
+      },
+      utepkaliyev_categories: {
+        title: "utepkaliyev_categories",
+        desc: "Категории и жанры",
+        fields: [
+          { name: "id", type: "int", pk: true, fk: false, null: false, extra: "auto_increment" },
+          { name: "name", type: "varchar(150)", pk: false, fk: false, null: false, extra: "" },
+          { name: "parent_id", type: "int", pk: false, fk: "utepkaliyev_categories(id)", null: true, extra: "" },
+          { name: "deleted_at", type: "datetime", pk: false, fk: false, null: true, extra: "" }
+        ],
+        rows: [
+          { id: 1, name: "Фильмы", parent_id: null, deleted_at: null },
+          { id: 2, name: "Сериалы", parent_id: null, deleted_at: null },
+          { id: 3, name: "Боевики", parent_id: 1, deleted_at: null },
+          { id: 4, name: "Комедии", parent_id: 1, deleted_at: null },
+          { id: 5, name: "Фантастика", parent_id: 1, deleted_at: null },
+          { id: 6, name: "Драмы", parent_id: 1, deleted_at: null }
+        ]
+      },
+      utepkaliyev_users: {
+        title: "utepkaliyev_users",
+        desc: "Пользователи портала",
+        fields: [
+          { name: "id", type: "int", pk: true, fk: false, null: false, extra: "auto_increment" },
+          { name: "fio", type: "varchar(150)", pk: false, fk: false, null: false, extra: "" },
+          { name: "birthday", type: "date", pk: false, fk: false, null: true, extra: "" },
+          { name: "gender_id", type: "tinyint", pk: false, fk: "utepkaliyev_genders(id)", null: false, extra: "" },
+          { name: "email", type: "varchar(50)", pk: false, fk: false, null: false, extra: "" },
+          { name: "password", type: "varchar(255)", pk: false, fk: false, null: false, extra: "" },
+          { name: "created_at", type: "datetime", pk: false, fk: false, null: false, extra: "" },
+          { name: "deleted_at", type: "datetime", pk: false, fk: false, null: true, extra: "" }
+        ],
+        rows: [
+          { id: 1, fio: "Утепкалиев Тлеужан", birthday: "2004-05-15", gender_id: "1 (Мужской)", email: "tleuzhan@example.com", password: "$2y$10$e8wZ3...", created_at: "2026-01-10 12:00:00", deleted_at: null },
+          { id: 2, fio: "Иванов Иван Иванович", birthday: "1998-03-22", gender_id: "1 (Мужской)", email: "ivanov@example.com", password: "$2y$10$w8kZ3...", created_at: "2026-01-15 14:30:00", deleted_at: null },
+          { id: 3, fio: "Петрова Анна Сергеевна", birthday: "2001-11-05", gender_id: "2 (Женский)", email: "petrova@example.com", password: "$2y$10$m8kZ3...", created_at: "2026-02-01 09:15:00", deleted_at: null },
+          { id: 4, fio: "Смирнов Алексей Викторович", birthday: "1995-07-19", gender_id: "1 (Мужской)", email: "smirnov@example.com", password: "$2y$10$p8kZ3...", created_at: "2026-02-14 18:20:00", deleted_at: null },
+          { id: 5, fio: "Кузнецова Елена Павловна", birthday: "2002-09-30", gender_id: "2 (Женский)", email: "kuznetsova@example.com", password: "$2y$10$q8kZ3...", created_at: "2026-03-01 11:45:00", deleted_at: null }
+        ]
+      },
+      utepkaliyev_films: {
+        title: "utepkaliyev_films",
+        desc: "Каталог фильмов",
+        fields: [
+          { name: "id", type: "int", pk: true, fk: false, null: false, extra: "auto_increment" },
+          { name: "name", type: "varchar(150)", pk: false, fk: false, null: false, extra: "" },
+          { name: "country_id", type: "smallint", pk: false, fk: "utepkaliyev_countries(id)", null: false, extra: "" },
+          { name: "duration", type: "smallint unsigned", pk: false, fk: false, null: false, extra: "" },
+          { name: "year_of_issue", type: "year", pk: false, fk: false, null: false, extra: "" },
+          { name: "age", type: "tinyint unsigned", pk: false, fk: false, null: false, extra: "" },
+          { name: "link_img", type: "varchar(255)", pk: false, fk: false, null: true, extra: "" },
+          { name: "link_kinopoisk", type: "varchar(255)", pk: false, fk: false, null: true, extra: "" },
+          { name: "link_video", type: "varchar(255)", pk: false, fk: false, null: false, extra: "" },
+          { name: "created_at", type: "datetime", pk: false, fk: false, null: false, extra: "" },
+          { name: "deleted_at", type: "datetime", pk: false, fk: false, null: true, extra: "" }
+        ],
+        rows: [
+          { id: 1, name: "Интерстеллар", country_id: "1 (США)", duration: "169 мин", year_of_issue: 2014, age: "12+", link_img: "https://example.com/img/interstellar.jpg", link_kinopoisk: "kinopoisk.ru/film/258687/", link_video: "interstellar.mp4", created_at: "2026-01-10 10:00:00", deleted_at: null },
+          { id: 2, name: "Начало", country_id: "1 (США)", duration: "148 мин", year_of_issue: 2010, age: "16+", link_img: "https://example.com/img/inception.jpg", link_kinopoisk: "kinopoisk.ru/film/447301/", link_video: "inception.mp4", created_at: "2026-01-11 11:00:00", deleted_at: null },
+          { id: 3, name: "Томирис", country_id: "2 (Казахстан)", duration: "156 мин", year_of_issue: 2019, age: "16+", link_img: "https://example.com/img/tomiris.jpg", link_kinopoisk: "kinopoisk.ru/film/1115160/", link_video: "tomiris.mp4", created_at: "2026-01-12 12:00:00", deleted_at: null },
+          { id: 4, name: "Джентльмены", country_id: "3 (Великобритания)", duration: "113 мин", year_of_issue: 2019, age: "18+", link_img: "https://example.com/img/gentlemen.jpg", link_kinopoisk: "kinopoisk.ru/film/1143242/", link_video: "gentlemen.mp4", created_at: "2026-01-13 13:00:00", deleted_at: null },
+          { id: 5, name: "1+1 (Неприкасаемые)", country_id: "4 (Франция)", duration: "112 мин", year_of_issue: 2011, age: "16+", link_img: "https://example.com/img/intouchables.jpg", link_kinopoisk: "kinopoisk.ru/film/535341/", link_video: "intouchables.mp4", created_at: "2026-01-14 14:00:00", deleted_at: null }
+        ]
+      },
+      utepkaliyev_categories_films: {
+        title: "utepkaliyev_categories_films",
+        desc: "Связь категорий и фильмов (M:M)",
+        fields: [
+          { name: "id", type: "int", pk: true, fk: false, null: false, extra: "auto_increment" },
+          { name: "category_id", type: "int", pk: false, fk: "utepkaliyev_categories(id)", null: false, extra: "" },
+          { name: "film_id", type: "int", pk: false, fk: "utepkaliyev_films(id)", null: false, extra: "" }
+        ],
+        rows: [
+          { id: 1, category_id: "5 (Фантастика)", film_id: "1 (Интерстеллар)" },
+          { id: 2, category_id: "6 (Драмы)", film_id: "1 (Интерстеллар)" },
+          { id: 3, category_id: "3 (Боевики)", film_id: "2 (Начало)" },
+          { id: 4, category_id: "5 (Фантастика)", film_id: "2 (Начало)" },
+          { id: 5, category_id: "6 (Драмы)", film_id: "3 (Томирис)" },
+          { id: 6, category_id: "3 (Боевики)", film_id: "4 (Джентльмены)" },
+          { id: 7, category_id: "4 (Комедии)", film_id: "4 (Джентльмены)" },
+          { id: 8, category_id: "4 (Комедии)", film_id: "5 (1+1)" },
+          { id: 9, category_id: "6 (Драмы)", film_id: "5 (1+1)" }
+        ]
+      },
+      utepkaliyev_reviews: {
+        title: "utepkaliyev_reviews",
+        desc: "Отзывы и рецензии",
+        fields: [
+          { name: "id", type: "int", pk: true, fk: false, null: false, extra: "auto_increment" },
+          { name: "film_id", type: "int", pk: false, fk: "utepkaliyev_films(id)", null: false, extra: "" },
+          { name: "user_id", type: "int", pk: false, fk: "utepkaliyev_users(id)", null: false, extra: "" },
+          { name: "message", type: "text", pk: false, fk: false, null: false, extra: "" },
+          { name: "created_at", type: "datetime", pk: false, fk: false, null: false, extra: "" },
+          { name: "is_approved", type: "tinyint", pk: false, fk: false, null: false, extra: "default 0" },
+          { name: "deleted_at", type: "datetime", pk: false, fk: false, null: true, extra: "" }
+        ],
+        rows: [
+          { id: 1, film_id: "1 (Интерстеллар)", user_id: "1 (Утепкалиев Т.)", message: "Шедевр мирового кинематографа! Музыка Ханса Циммера космическая.", created_at: "2026-02-10 15:30:00", is_approved: 1, deleted_at: null },
+          { id: 2, film_id: "2 (Начало)", user_id: "2 (Иванов И.)", message: "Невероятный сюжет, Нолан как всегда на высоте.", created_at: "2026-02-12 18:45:00", is_approved: 1, deleted_at: null },
+          { id: 3, film_id: "3 (Томирис)", user_id: "3 (Петрова А.)", message: "Отличный исторический фильм о царице. Костюмы реалистичные.", created_at: "2026-02-15 20:10:00", is_approved: 1, deleted_at: null },
+          { id: 4, film_id: "4 (Джентльмены)", user_id: "4 (Смирнов А.)", message: "Гай Ричи вернулся к фирменному стилю. Диалоги шикарные.", created_at: "2026-02-18 21:00:00", is_approved: 1, deleted_at: null },
+          { id: 5, film_id: "5 (1+1)", user_id: "5 (Кузнецова Е.)", message: "Очень душевный и жизнеутверждающий фильм. Смотрел несколько раз.", created_at: "2026-02-20 16:20:00", is_approved: 1, deleted_at: null }
+        ]
+      },
+      utepkaliyev_ratings: {
+        title: "utepkaliyev_ratings",
+        desc: "Оценки фильмов",
+        fields: [
+          { name: "id", type: "int", pk: true, fk: false, null: false, extra: "auto_increment" },
+          { name: "film_id", type: "int", pk: false, fk: "utepkaliyev_films(id)", null: false, extra: "" },
+          { name: "user_id", type: "int", pk: false, fk: "utepkaliyev_users(id)", null: false, extra: "" },
+          { name: "ball", type: "tinyint unsigned", pk: false, fk: false, null: false, extra: "" },
+          { name: "created_at", type: "datetime", pk: false, fk: false, null: false, extra: "" }
+        ],
+        rows: [
+          { id: 1, film_id: "1 (Интерстеллар)", user_id: "1 (Утепкалиев Т.)", ball: "⭐ 10 / 10", created_at: "2026-02-10 15:28:00" },
+          { id: 2, film_id: "2 (Начало)", user_id: "2 (Иванов И.)", ball: "⭐ 9 / 10", created_at: "2026-02-12 18:40:00" },
+          { id: 3, film_id: "3 (Томирис)", user_id: "3 (Петрова А.)", ball: "⭐ 8 / 10", created_at: "2026-02-15 20:05:00" },
+          { id: 4, film_id: "4 (Джентльмены)", user_id: "4 (Смирнов А.)", ball: "⭐ 10 / 10", created_at: "2026-02-18 20:55:00" },
+          { id: 5, film_id: "5 (1+1)", user_id: "5 (Кузнецова Е.)", ball: "⭐ 10 / 10", created_at: "2026-02-20 16:15:00" }
+        ]
+      }
+    };
+
+    let currentTable = "utepkaliyev_users";
+    let currentSubTab = "data";
+    let mainView = "table";
+
+    function init() {
+      const listEl = document.getElementById("tableList");
+      listEl.innerHTML = "";
+      for (const key in dbData) {
+        const t = dbData[key];
+        const div = document.createElement("div");
+        div.className = "nav-item" + (key === currentTable && mainView === "table" ? " active" : "");
+        div.innerHTML = `<span>📋 ${key.replace('utepkaliyev_', '')}</span><span class="badge-count">${t.rows.length}</span>`;
+        div.onclick = () => selectDbTable(key);
+        listEl.appendChild(div);
+      }
+      renderContent();
+    }
+
+    function selectDbTable(tableName) {
+      currentTable = tableName;
+      mainView = "table";
+      document.getElementById("tabGroup").style.display = "flex";
+      init();
+    }
+
+    function setSubTab(tab) {
+      currentSubTab = tab;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      event.target.classList.add("active");
+      renderContent();
+    }
+
+    function switchView(view) {
+      mainView = view;
+      document.getElementById("tabGroup").style.display = "none";
+      document.querySelectorAll(".nav-item").forEach(i => i.classList.remove("active"));
+      event.currentTarget.classList.add("active");
+
+      const titleEl = document.getElementById("pageTitle");
+      const contentEl = document.getElementById("contentArea");
+
+      if (view === "er") {
+        titleEl.textContent = "Схема связей базы данных (ER-модель)";
+        renderERDiagram(contentEl);
+      } else if (view === "sql") {
+        titleEl.textContent = "Исходный SQL-дамп (kinotower.sql)";
+        renderSQLView(contentEl);
+      }
+    }
+
+    function renderContent() {
+      if (mainView !== "table") return;
+      const t = dbData[currentTable];
+      document.getElementById("pageTitle").textContent = "Таблица: " + t.title + " (" + t.desc + ")";
+      const content = document.getElementById("contentArea");
+
+      if (currentSubTab === "data") {
+        let html = '<div class="table-wrapper"><table><thead><tr>';
+        t.fields.forEach(f => {
+          html += `<th>${f.name} ${f.pk ? '<span class="badge badge-pk">PK</span>' : ''} ${f.fk ? '<span class="badge badge-fk">FK</span>' : ''}</th>`;
+        });
+        html += '</tr></thead><tbody>';
+        t.rows.forEach(r => {
+          html += '<tr>';
+          t.fields.forEach(f => {
+            const val = r[f.name];
+            html += `<td>${val === null ? '<span class="null-val">NULL</span>' : val}</td>`;
+          });
+          html += '</tr>';
+        });
+        html += '</tbody></table></div>';
+        content.innerHTML = html;
+      } else {
+        let html = '<div class="table-wrapper"><table><thead><tr><th>Имя поля</th><th>Тип</th><th>PK / FK</th><th>Null</th><th>Дополнительно</th></tr></thead><tbody>';
+        t.fields.forEach(f => {
+          html += `<tr>
+            <td style="font-weight:600; color:var(--primary);">${f.name}</td>
+            <td><code>${f.type}</code></td>
+            <td>
+              ${f.pk ? '<span class="badge badge-pk">PRIMARY KEY</span> ' : ''}
+              ${f.fk ? `<span class="badge badge-fk">FK &rarr; ${f.fk}</span>` : ''}
+            </td>
+            <td>${f.null ? 'YES' : 'NO'}</td>
+            <td>${f.extra || '-'}</td>
+          </tr>`;
+        });
+        html += '</tbody></table></div>';
+        content.innerHTML = html;
+      }
+    }
+
+    function renderERDiagram(el) {
+      let html = '<div class="diagram-container">';
+      for (const key in dbData) {
+        const t = dbData[key];
+        html += `<div class="schema-card">
+          <div class="schema-card-header">
+            <span>📦 ${t.title}</span>
+            <span style="font-size:0.75rem; color:#94a3b8;">${t.rows.length} rows</span>
+          </div>`;
+        t.fields.forEach(f => {
+          html += `<div class="schema-field">
+            <span class="field-name">
+              ${f.pk ? '<span class="badge badge-pk">PK</span>' : ''}
+              ${f.fk ? '<span class="badge badge-fk">FK</span>' : ''}
+              ${f.name}
+            </span>
+            <span class="field-type">${f.type}</span>
+          </div>`;
+        });
+        html += `</div>`;
+      }
+      html += '</div>';
+      el.innerHTML = html;
+    }
+
+    function renderSQLView(el) {
+      el.innerHTML = `<div class="sql-box">-- База данных kinotower
+-- Файл дампа доступен на рабочем столе: C:\\Users\\Rezgard\\Desktop\\ЛПР15\\kinotower.sql
+
+CREATE DATABASE IF NOT EXISTS \`kinotower\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE \`kinotower\`;
+
+-- Все 8 таблиц с префиксом utepkaliyev_
+-- Внешние ключи (FOREIGN KEY) настроены строго по схеме задания
+-- Каждая таблица наполнена данными (не менее 5 строк)
+... (для полного просмотра откройте файл kinotower.sql в VS Code)</div>`;
+    }
+
+    init();
+  </script>
+</body>
+</html>
